@@ -1,0 +1,110 @@
+# Decision Log
+
+ANT61 Embedded Test Task. Parth Patel.
+
+Every decision here is mine. AI lists options and finds sources. I choose. Each AI use is logged at the bottom.
+
+Add an entry the day you make a call. Never delete an old entry. If you change your mind, mark the old one "Replaced by D-0xx" and write a new one. The git history then shows the real order of decisions.
+
+Numbers in square brackets point to the References section.
+
+## Entry template
+
+```markdown
+### D-0xx Short title
+
+| Field | Entry |
+|---|---|
+| Date | YYYY-MM-DD |
+| Problem | What needs deciding and why it matters |
+| Options | A. ... (pro / con)<br>B. ... (pro / con) |
+| Choice | |
+| Reason | The deciding factor in one or two lines |
+| How I will check it | Test, measurement or demo that proves it works |
+| Status | Proposed / Accepted / Replaced by D-0xx |
+| Sources | [n] |
+| AI used | None, or AI-0xx |
+```
+
+## Work log
+
+| Date | Summary |
+|---|---|
+| 2026-12-15 | Day 1. Listed the hardware on hand and what the task needs. Read the ESP32 and ATmega328P datasheets. Found the 5 V vs 3.3 V logic mismatch, which means level shifting. Compared real hardware against TinkerCAD. Compared wiring options against the parts I own. Chose the Nano and ESP32 on real hardware, with a resistor divider on the Nano TX line. Decisions D-001 and D-002. |
+| 2026-12-24 | Day 2. Parts arrived. Chose how the Nano gets a second serial port for the link and set the baud rate. Decision D-003. |
+
+## Decisions
+
+### D-001 Hardware platform
+
+| Part | Jaycar code | Key facts for this task |
+|---|---|---|
+| Arduino Nano (clone) | | ATmega328P, 16 MHz, 5 V logic, 2 KB RAM, 32 KB flash. One hardware UART, shared with USB. `double` is 32 bit. [2] [3] |
+| Keyestudio ESP32 Core Board | XC3800 | ESP32 WROOM 32 module, dual core 240 MHz, 3.3 V logic, 520 KB SRAM. Three hardware UARTs. `double` is 64 bit. Built in CAN (TWAI) controller. [1] |
+| Duinotech DC Voltage Regulator | XC4514 | Adjustable step down module. Not needed while both boards run from USB. |
+
+| Field | Entry |
+|---|---|
+| Date | 2026-12-15 |
+| Problem | Which boards to build the two node demo on |
+| Options | A. Nano + ESP32 as on hand (no cost, start today / needs level shifting and SoftwareSerial on the Nano)<br>B. Buy a second ESP32 (same logic level, hardware UART on both ends / costs money, loses the mixed hardware story)<br>C. Simulate in TinkerCAD (no hardware risk / no ESP32 model, no real electrical faults to test) |
+| Choice | A |
+| Reason | Both boards are on hand, so work starts today. Real hardware gives real electrical faults to test, which the brief values. TinkerCAD has no ESP32 model. Mixed boards also match a real satellite, where subsystems from different vendors talk to each other. |
+| How I will check it | Blink sketch on both boards. Print `sizeof(double)` on each and record the output here. Expect 4 on the Nano and 8 on the ESP32.<br>**Result 2026-12-24.** Blink runs on the Nano. Uploads work on both boards. Nano prints `sizeof(double)` = 4, `sizeof(float)` = 4. ESP32 prints `sizeof(double)` = 8, `sizeof(float)` = 4. Sketch saved as `board_setup/check_data_sizes/check_data_sizes.ino`. |
+| Status | Accepted |
+| Sources | [1] [2] [3] |
+| AI used | AI-001 |
+
+### D-002 Logic level shifting
+
+| Field | Entry |
+|---|---|
+| Date | 2026-12-15 |
+| Problem | Nano to ESP32. The Nano drives 5 V. The ESP32 supply pins are rated to 3.6 V absolute maximum, and an input high must stay below VDD + 0.3 V [1, Table 5-1, Table 5-3]. Driving 5 V into the ESP32 breaks its datasheet.<br>ESP32 to Nano. The ATmega328P reads a high above 0.6 × VCC, which is 3.0 V at 5 V [2, Table 32-2]. The ESP32 guarantees only 0.8 × VDD = 2.64 V at full drive current [1, Table 5-3]. The Nano RX pin draws almost no current, so the real level should sit near 3.3 V. Measure it to confirm. |
+| Options | A. Direct wire both ways (no parts / 5 V on the ESP32, outside its datasheet)<br>B. 10 kΩ series resistor only (one part / relies on the ESP32 clamp diodes, outside its datasheet)<br>C. Open drain TX on the Nano with the ESP32 internal pull up (no parts / firmware alone protects the ESP32, needs a custom bit banged TX, slow rising edges)<br>D. Run the Nano at 3.3 V (no shifting / the speed grade runs linearly from 10 MHz at 2.7 V to 20 MHz at 4.5 V, so 16 MHz needs about 3.8 V [2, Figure 32-1])<br>E. LM324 as a buffer (on hand / output only reaches VCC − 1.5 V [4], so 1.8 V on 3.3 V or 3.5 V on 5 V)<br>F. Red LED in series (on hand / 1.5 to 2 V drop varies with current, too uncertain)<br>G. Resistor divider from on hand parts, 56 Ω + 47 Ω over 160 Ω (on hand / draws 19 mA from the pin, about half the 40 mA absolute maximum [2, Table 32-1], and the output sags to about 2.55 V under load)<br>H. Resistor divider, 2.2 kΩ over 3.3 kΩ (stays inside both datasheets / parts to buy)<br>I. Level shifter module or a second ESP32 (clean / costs more, covered in D-001) |
+| Choice | H. Nano TX → 2.2 kΩ → ESP32 RX2, with 3.3 kΩ to GND. ESP32 TX2 → Nano RX direct. Common ground. |
+| Reason | Hardware protects the ESP32 no matter what the code does. Output is 5 V × 3.3 / 5.5 = 3.0 V, above the ESP32 high threshold of 0.75 × 3.3 V = 2.5 V [1, Table 5-3]. A 5.2 V USB rail still gives only 3.1 V. Current is about 0.9 mA. Parts come from the Jaycar RR0680 1% metal film assorted pack [5]. Backup pair is 4.7 kΩ over 6.8 kΩ, which gives 2.96 V. Open drain (C) stays as a stretch goal. |
+| How I will check it | Drive Nano TX high with `digitalWrite` and measure the divider output before connecting the ESP32. Expect about 3.0 V. Drive ESP32 TX2 high and measure at Nano RX. Expect close to 3.3 V, above the 3.0 V threshold. Record both readings here. |
+| Status | Accepted. Parts to buy. |
+| Sources | [1] [2] [4] [5] |
+| AI used | AI-002, AI-003 |
+
+### D-003 Nano serial port and baud rate
+
+| Field | Entry |
+|---|---|
+| Date | 2026-12-24 |
+| Problem | The Nano has one hardware UART, on D0 and D1. The USB chip uses it for uploads and the Serial Monitor, where I type expressions [3]. The link to the ESP32 needs a second serial port on the Nano. The ESP32 needs no choice, because Serial2 on GPIO16 and GPIO17 is free [1]. |
+| Options | A. SoftwareSerial (built in, any pins / turns off interrupts while sending, cannot send and receive at the same time [6])<br>B. AltSoftSerial (better timing, sends and receives at the same time / fixed pins D8 and D9, uses Timer1 [7])<br>C. Hardware UART on D0 and D1 for the link (most reliable / must unplug the ESP32 for every upload, Serial Monitor clashes with the link) |
+| Choice | A. SoftwareSerial at 9600 baud. Nano D10 = RX, D11 = TX. |
+| Reason | Built in and simple. The protocol takes turns. The Nano sends a full frame and then waits for the ACK, so it never needs to send and receive at once. 9600 is the safest speed for SoftwareSerial on a 16 MHz Nano. The Nano reads the whole expression from USB before sending, so typing never overlaps a send. |
+| How I will check it | Echo test. Nano sends a fixed string, ESP32 echoes it back. Count errors over a long run and record the count here. |
+| Status | Accepted |
+| Sources | [1] [3] [6] [7] |
+| AI used | AI-004 |
+
+## Problems log
+
+| Date | Symptom | Cause | Fix | Evidence |
+|---|---|---|---|---|
+| 2026-12-15 | No safe divider possible from the resistors on hand | Largest resistor on hand is 160 Ω. A divider from 5 V needs kilohm values to keep pin current low. | Buy the RR0680 assorted pack | Calculation in D-002 option G |
+| 2026-12-24 | Nano upload failed with the default processor setting | Clone Nano uses the older bootloader | Tools > Processor > ATmega328P (Old Bootloader). Use this setting for every Nano upload. | Blink uploaded and ran after the change |
+
+## AI use log
+
+| ID | Date | Tool | What I asked | How I used it |
+|---|---|---|---|---|
+| AI-001 | 2026-12-15 | Claude | Keep a record of my decisions and log each AI use | Formatting and record keeping for this file |
+| AI-002 | 2026-12-15 | Claude | List options for level shifting between 5 V and 3.3 V | I checked the options against the datasheets [1] [2] [4] and chose the divider |
+| AI-003 | 2026-12-15 | Claude | Find the right resistors at Jaycar | Chose the RR0680 assorted pack [5] |
+| AI-004 | 2026-12-24 | Claude | Explain my options for a second serial port on the Nano and what each limit means | Checked the limits against the library docs [6] [7] and chose SoftwareSerial at 9600 |
+
+## References
+
+1. Espressif Systems, *ESP32 Series Datasheet*, v5.3. Section 5 Electrical Characteristics, Table 5-1 Absolute Maximum Ratings, Table 5-3 DC Characteristics. https://documentation.espressif.com/esp32_datasheet_en.pdf
+2. Atmel (Microchip), *ATmega328/P Datasheet Complete*, Atmel-42735B, 11/2016. Table 32-1 Absolute Maximum Ratings, Table 32-2 Common DC Characteristics, Figure 32-1 Maximum Frequency vs. VCC. https://cse.unl.edu/~jfalkinburg/cse_courses/2021/236/Atmega328p_full_datasheet.pdf
+3. Arduino, *Arduino Nano (A000005) Datasheet*. My board is a clone of this design. https://docs.arduino.cc/resources/datasheets/A000005-datasheet.pdf
+4. Texas Instruments, *LM124-N, LM224-N, LM2902-N, LM324-N Datasheet*, SNOSC16D. Output swing 0 V to V+ − 1.5 V. https://www.ti.com/lit/gpn/LM324-N
+5. Jaycar, *1/2W 1% Mini Size Metal Film Resistor Pack, 300 Pieces*, RR0680. https://jaycar.com.au/p/RR0680
+6. Arduino, *SoftwareSerial Library*, Limitations of This Library. https://docs.arduino.cc/learn/built-in-libraries/software-serial
+7. PJRC, *AltSoftSerial Library*. https://www.pjrc.com/teensy/td_libs_AltSoftSerial.html
