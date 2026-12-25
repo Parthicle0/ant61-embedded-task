@@ -32,6 +32,7 @@ Numbers in square brackets point to the References section.
 |---|---|
 | 2026-12-15 | Day 1. Listed the hardware on hand and what the task needs. Read the ESP32 and ATmega328P datasheets. Found the 5 V vs 3.3 V logic mismatch, which means level shifting. Compared real hardware against TinkerCAD. Compared wiring options against the parts I own. Chose the Nano and ESP32 on real hardware, with a resistor divider on the Nano TX line. Decisions D-001 and D-002. |
 | 2026-12-24 | Day 2. Parts arrived. Chose how the Nano gets a second serial port for the link and set the baud rate. Decision D-003. |
+| 2026-12-25 | Day 3. Set up the parser files. Decided which expression forms the parser accepts, the parser method and its limits. Decisions D-004 and D-005. |
 
 ## Decisions
 
@@ -83,6 +84,34 @@ Numbers in square brackets point to the References section.
 | Sources | [1] [3] [6] [7] |
 | AI used | AI-004 |
 
+### D-004 Accepted expression syntax
+
+| Field | Entry |
+|---|---|
+| Date | 2026-12-25 |
+| Problem | The brief lists the operators but not every edge case of how an expression is written. Each edge case needs a clear accept or reject rule before the parser is written. |
+| Options | For each case, A. accept or B. reject with an error code.<br>Upper case `SQRT(4)`<br>Spaces between `sqrt` and `(`, as in `sqrt (4)`<br>A leading or trailing decimal point, as in `.5` or `2.`<br>Unary plus, as in `+5`<br>Implied multiplication, as in `2(3)`<br>Spaces between numbers, operators and brackets, as in `2 + 3`<br>Minus right after another operator or minus, as in `2*-3`, `2--3` or `--5` |
+| Choice | B for the first five cases. A for spaces and for minus after an operator. `sqrt` must be lower case and touch its bracket. Numbers need digits on both sides of a decimal point, so `0.5` and `2` are fine but `.5` and `2.` are not. Minus is the only unary operator. Multiplication needs `*`. Spaces between numbers, operators and brackets are allowed, as in `2 + 3`. A minus may follow another operator or minus, so `2*-3` = -6, `2--3` = 5 and `--5` = 5. Each minus adds one level of depth, so `MAX_DEPTH` stops a long chain. |
+| Reason | The input must match the brief as written. The brief lists `+ - * / sqrt()` and round brackets, and nothing else. A strict grammar has fewer special cases, which means fewer places for bugs and fewer tests to prove. Repeated minus comes free from the grammar rule `factor := '-' factor`, and rejecting it would need extra code. |
+| How I will check it | One test per rejected case in `parser/test_parser.cpp`. Each must return an error code, never a number. |
+| Status | Accepted |
+| Sources | Task brief |
+| AI used | AI-005 |
+
+### D-005 Parser method and limits
+
+| Field | Entry |
+|---|---|
+| Date | 2026-12-25 |
+| Problem | The ESP32 needs a way to turn the expression text into a number, with the right precedence, brackets, unary minus and `sqrt`. The parser also needs fixed limits so no input can use unbounded memory or stack. |
+| Options | Method<br>A. Recursive descent (one function per grammar rule, unary minus and `sqrt` fit the grammar directly / uses recursion, so it needs a depth limit)<br>B. Shunting yard (converts to postfix with explicit stacks, no recursion / unary minus and `sqrt` need special cases, stacks need fixed sizes)<br>Limits<br>`MAX_INPUT_LEN` and `MAX_DEPTH` |
+| Choice | A. Recursive descent. `MAX_INPUT_LEN` = 100 characters. `MAX_DEPTH` = 32 levels, where each bracket and each unary minus is one level. |
+| Reason | Method: recursive descent mirrors the grammar rules one to one. Precedence, brackets and `sqrt()` are simple to write and debug, with no dynamic memory. Nesting equals call depth, so capping `MAX_DEPTH` protects the ESP32 stack.<br>Limits: 100 characters is far longer than any real expression and still fits easily in a frame and in RAM on both boards. 32 levels keeps stack use small. A chain of minus signs or nested brackets longer than 32 hits the limit before the stack runs out. |
+| How I will check it | Tests at exactly 100 characters (pass) and 101 (ERR_TOO_LONG). Tests at 32 levels (pass) and 33 (ERR_DEPTH), for brackets and for minus signs. On the ESP32, run the deepest input and print the stack high water mark. |
+| Status | Accepted |
+| Sources | Task brief |
+| AI used | AI-005 |
+
 ## Problems log
 
 | Date | Symptom | Cause | Fix | Evidence |
@@ -99,6 +128,7 @@ Numbers in square brackets point to the References section.
 | AI-002 | 2026-12-15 | Claude | List options for level shifting between 5 V and 3.3 V | I checked the options against the datasheets [1] [2] [4] and chose the divider |
 | AI-003 | 2026-12-15 | Claude | Find the right resistors at Jaycar | Chose the RR0680 assorted pack [5] |
 | AI-004 | 2026-12-24 | Claude | Explain my options for a second serial port on the Nano and what each limit means | Checked the limits against the library docs [6] [7] and chose SoftwareSerial at 9600 |
+| AI-005 | 2026-12-25 | Claude | Starter files for the parser and a list of edge cases to decide | Used the starter files as the structure for my parser. Decided each edge case myself. |
 
 ## References
 
