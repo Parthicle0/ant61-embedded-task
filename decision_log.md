@@ -160,6 +160,7 @@ Numbers in square brackets point to the References section.
 | AI-005 | 2026-12-25 | Claude | Starter files for the parser and a list of edge cases to decide | Used the starter files as the structure for my parser. Decided each edge case myself. |
 | AI-006 | 2026-12-30 | Claude | Options for the link protocol, and starter files for the protocol and final firmware | Chose each part of the protocol myself from the listed options. |
 | AI-007 | 2026-12-30 | Claude | Output format options for the result | Chose `%.15g` myself. |
+| AI-008 | 2026-12-30 | Claude | Draft a README from my code and decision log | Reviewed and edited the draft |
 
 ## References
 
