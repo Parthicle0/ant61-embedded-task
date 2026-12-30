@@ -33,7 +33,7 @@ Numbers in square brackets point to the References section.
 | 2026-12-15 | Day 1. Listed the hardware on hand and what the task needs. Read the ESP32 and ATmega328P datasheets. Found the 5 V vs 3.3 V logic mismatch, which means level shifting. Compared real hardware against TinkerCAD. Compared wiring options against the parts I own. Chose the Nano and ESP32 on real hardware, with a resistor divider on the Nano TX line. Decisions D-001 and D-002. |
 | 2026-12-24 | Day 2. Parts arrived. Chose how the Nano gets a second serial port for the link and set the baud rate. Decision D-003. |
 | 2026-12-25 | Day 3. Set up the parser files. Decided which expression forms the parser accepts, the parser method and its limits. Decisions D-004 and D-005. |
-| 2026-12-30 | Day 4. Chose the link protocol. Set up the protocol and final firmware files. Decision D-006. |
+| 2026-12-30 | Day 4. Chose the link protocol and the result output format. Wrote and tested the protocol, then the final firmware on both boards. First end to end run works. Decisions D-006 and D-007. |
 
 ## Decisions
 
@@ -127,6 +127,20 @@ Numbers in square brackets point to the References section.
 | Sources | [8] |
 | AI used | AI-006 |
 
+### D-007 Result output format
+
+| Field | Entry |
+|---|---|
+| Date | 2026-12-30 |
+| Problem | The ESP32 must turn the double result into text for the reply frame. Full precision shows float noise, such as `0.30000000000000004` for `0.1+0.2`. The brief shows `-6.0` for its example. |
+| Options | A. `%.1f` (matches `-6.0` / rounds everything to one decimal, `1/3` prints `0.3`)<br>B. `%f` (fixed 6 decimals, `-6.000000`)<br>C. `%.15g` (15 significant digits, drops trailing zeros / whole numbers print as `-6`, not `-6.0`)<br>D. `%.15g` plus `.0` added to whole numbers (matches the brief and keeps precision / two extra lines of code) |
+| Choice | C. `%.15g`. Whole numbers print without `.0`, so the brief's example prints `-6`. |
+| Reason | |
+| How I will check it | On the board, check `-sqrt(2+4.25*8)` prints `-6`, `0.1+0.2` prints `0.3`, `1/3` prints `0.333333333333333` and `99999999*99999999` prints `9.9999998e+15`.<br>**Result 2026-12-30 (end to end on the boards).** `-sqrt(2+4.25*8) = -6`, `1/ -> ERR_SYNTAX`, `1/0 -> ERR_DIV_ZERO`, empty line `-> ERR_EMPTY`. |
+| Status | Accepted |
+| Sources | |
+| AI used | AI-007 |
+
 ## Problems log
 
 | Date | Symptom | Cause | Fix | Evidence |
@@ -145,6 +159,7 @@ Numbers in square brackets point to the References section.
 | AI-004 | 2026-12-24 | Claude | Explain my options for a second serial port on the Nano and what each limit means | Checked the limits against the library docs [6] [7] and chose SoftwareSerial at 9600 |
 | AI-005 | 2026-12-25 | Claude | Starter files for the parser and a list of edge cases to decide | Used the starter files as the structure for my parser. Decided each edge case myself. |
 | AI-006 | 2026-12-30 | Claude | Options for the link protocol, and starter files for the protocol and final firmware | Chose each part of the protocol myself from the listed options. |
+| AI-007 | 2026-12-30 | Claude | Output format options for the result | Chose `%.15g` myself. |
 
 ## References
 
