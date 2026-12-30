@@ -10,23 +10,23 @@
 
 #include <stddef.h>
 
-// Limits (documented in decision_log.md)
-const size_t MAX_INPUT_LEN = 100;  // longest expression accepted
-const int    MAX_DEPTH     = 32;   // deepest nesting of brackets and unary minus
+// Limits
+const size_t MAX_INPUT_LEN = 100; // longest expression accepted
+const int MAX_DEPTH = 32; // deepest nesting of brackets and unary minus
 
 // One code for every way an expression can fail
 enum ParseError {
   PARSE_OK = 0,
-  ERR_NULL_PTR,       // input or result pointer is null
-  ERR_EMPTY,          // nothing but spaces
-  ERR_TOO_LONG,       // longer than MAX_INPUT_LEN
-  ERR_INVALID_CHAR,   // a character that is not part of the grammar
-  ERR_SYNTAX,         // characters are valid but in the wrong order
-  ERR_BRACKET,        // brackets do not match
-  ERR_DEPTH,          // nesting deeper than MAX_DEPTH
-  ERR_DIV_ZERO,       // divide by zero
-  ERR_SQRT_NEG,       // square root of a negative number
-  ERR_OVERFLOW        // number or result exceeds double range (inf / nan)
+  ERR_NULL_PTR, // input or result pointer is null
+  ERR_EMPTY, // nothing but spaces
+  ERR_TOO_LONG, // longer than MAX_INPUT_LEN
+  ERR_INVALID_CHAR, // a character that is not part of the grammar
+  ERR_SYNTAX, // characters are valid but in the wrong order
+  ERR_BRACKET, // brackets do not match
+  ERR_DEPTH, // nesting deeper than MAX_DEPTH
+  ERR_DIV_ZERO, // divide by zero
+  ERR_SQRT_NEG, // square root of a negative number
+  ERR_OVERFLOW // number or result exceeds double range (inf / nan)
 };
 
 

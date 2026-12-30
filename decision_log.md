@@ -33,6 +33,7 @@ Numbers in square brackets point to the References section.
 | 2026-12-15 | Day 1. Listed the hardware on hand and what the task needs. Read the ESP32 and ATmega328P datasheets. Found the 5 V vs 3.3 V logic mismatch, which means level shifting. Compared real hardware against TinkerCAD. Compared wiring options against the parts I own. Chose the Nano and ESP32 on real hardware, with a resistor divider on the Nano TX line. Decisions D-001 and D-002. |
 | 2026-12-24 | Day 2. Parts arrived. Chose how the Nano gets a second serial port for the link and set the baud rate. Decision D-003. |
 | 2026-12-25 | Day 3. Set up the parser files. Decided which expression forms the parser accepts, the parser method and its limits. Decisions D-004 and D-005. |
+| 2026-12-30 | Day 4. Chose the link protocol. Set up the protocol and final firmware files. Decision D-006. |
 
 ## Decisions
 
@@ -112,6 +113,20 @@ Numbers in square brackets point to the References section.
 | Sources | Task brief |
 | AI used | AI-005 |
 
+### D-006 Link protocol
+
+| Field | Entry |
+|---|---|
+| Date | 2026-12-30 |
+| Problem | Raw UART gives no message boundaries and no error detection. The echo test also showed junk on the line after every Nano reset (Problems log). The link needs framing, an error check, and a way to recover from lost or damaged messages. |
+| Options | Framing<br>A. Binary frame with sequence number, `[0x02][SEQ][LEN][payload][CRC16]` (SEQ matches each reply to its request)<br>B. Binary frame without SEQ (one byte smaller / a late reply could pass as the current one)<br>C. Text line with checksum, like GPS NMEA (readable / weaker, slower to parse)<br>Error check<br>A. CRC-16 CCITT, 2 bytes (catches every 1 or 2 bit error and every burst up to 16 bits)<br>B. CRC-8, 1 byte (weaker)<br>C. Sum or XOR checksum (misses swapped bytes)<br>Reply<br>A. Result frame is the ACK, NAK on bad CRC (fast retry)<br>B. Result frame is the ACK, no NAK (retry only after timeout)<br>C. Separate ACK then result frame (more traffic and code)<br>Timeout and retries<br>A. 500 ms, 3 retries (about 3 times the worst round trip of about 140 ms)<br>B. 200 ms, 3 retries (close to the worst round trip)<br>C. 1000 ms, 5 retries (a dead link takes 6 s to report) |
+| Choice | Framing A. Error check A, the exact variant CRC-16/CCITT-FALSE (poly 0x1021, start 0xFFFF, no reflection, no final XOR) over SEQ, LEN and payload. Several CRCs share the CCITT name with different start values, so the full name matters [8]. Reply A. Timeout and retries A, 500 ms and 3 retries.<br>The first payload byte is a type marker. `E` expression, `R` result, `X` error name, `N` NAK. ASCII letters keep frames readable in debug prints.<br>A frame with LEN over `MAX_PAYLOAD` gets no reply. The Nano times out and retries.<br>If more than `BYTE_TIMEOUT_MS` = 50 ms passes between bytes of one frame, the receiver resets. One byte takes about 1 ms at 9600 baud, so 50 ms only trips when a frame has stalled, such as a pulled wire. |
+| Reason | |
+| How I will check it | Laptop tests in `link/test_link.cpp`, including the published check value crc16("123456789") = 0x29B1 [8]. Fault tests on the boards: Nano reset mid run, corrupted bytes, a pulled wire, garbage input. Record each result here.<br>**Result 2026-12-30 (laptop).** 24 tests pass in `link/test_link.cpp`. They cover the CRC check value, a frame checked against a CRC from Python's `binascii.crc_hqx`, every payload length from 0 to 120, junk before the start byte, every single bit flip, a bad length, a cut off frame, frames back to back, a good frame after a bad CRC, and the known limit where `0x02` in junk costs one frame. Board fault tests still to do. |
+| Status | Accepted |
+| Sources | [8] |
+| AI used | AI-006 |
+
 ## Problems log
 
 | Date | Symptom | Cause | Fix | Evidence |
@@ -129,6 +144,7 @@ Numbers in square brackets point to the References section.
 | AI-003 | 2026-12-15 | Claude | Find the right resistors at Jaycar | Chose the RR0680 assorted pack [5] |
 | AI-004 | 2026-12-24 | Claude | Explain my options for a second serial port on the Nano and what each limit means | Checked the limits against the library docs [6] [7] and chose SoftwareSerial at 9600 |
 | AI-005 | 2026-12-25 | Claude | Starter files for the parser and a list of edge cases to decide | Used the starter files as the structure for my parser. Decided each edge case myself. |
+| AI-006 | 2026-12-30 | Claude | Options for the link protocol, and starter files for the protocol and final firmware | Chose each part of the protocol myself from the listed options. |
 
 ## References
 
@@ -139,3 +155,4 @@ Numbers in square brackets point to the References section.
 5. Jaycar, *1/2W 1% Mini Size Metal Film Resistor Pack, 300 Pieces*, RR0680. https://jaycar.com.au/p/RR0680
 6. Arduino, *SoftwareSerial Library*, Limitations of This Library. https://docs.arduino.cc/learn/built-in-libraries/software-serial
 7. PJRC, *AltSoftSerial Library*. https://www.pjrc.com/teensy/td_libs_AltSoftSerial.html
+8. RIOT OS, *CRC16-CCITT checksum variants*, CRC16-CCITT-FALSE parameters and check value. https://api.riot-os.org/group__sys__checksum__crc16__ccitt.html

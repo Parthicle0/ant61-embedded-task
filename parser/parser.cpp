@@ -16,9 +16,9 @@
 #include <string.h>
 
 // State shared by the parse functions
-static const char* g_next = nullptr;  // next character to read
+static const char* g_next = nullptr; // next character to read
 static ParseError g_error = PARSE_OK; // first error found
-static int g_depth = 0;               // current nesting level
+static int g_depth = 0; // current nesting level
 
 static double parseExpression();
 
@@ -174,17 +174,17 @@ ParseError evaluate(const char* input, double* result) {
 
 const char* errorName(ParseError err) {
   switch (err) {
-    case PARSE_OK:         return "PARSE_OK";
-    case ERR_NULL_PTR:     return "ERR_NULL_PTR";
-    case ERR_EMPTY:        return "ERR_EMPTY";
-    case ERR_TOO_LONG:     return "ERR_TOO_LONG";
+    case PARSE_OK: return "PARSE_OK";
+    case ERR_NULL_PTR: return "ERR_NULL_PTR";
+    case ERR_EMPTY: return "ERR_EMPTY";
+    case ERR_TOO_LONG: return "ERR_TOO_LONG";
     case ERR_INVALID_CHAR: return "ERR_INVALID_CHAR";
-    case ERR_SYNTAX:       return "ERR_SYNTAX";
-    case ERR_BRACKET:      return "ERR_BRACKET";
-    case ERR_DEPTH:        return "ERR_DEPTH";
-    case ERR_DIV_ZERO:     return "ERR_DIV_ZERO";
-    case ERR_SQRT_NEG:     return "ERR_SQRT_NEG";
-    case ERR_OVERFLOW:     return "ERR_OVERFLOW";
-    default:               return "ERR_UNKNOWN";
+    case ERR_SYNTAX: return "ERR_SYNTAX";
+    case ERR_BRACKET: return "ERR_BRACKET";
+    case ERR_DEPTH: return "ERR_DEPTH";
+    case ERR_DIV_ZERO: return "ERR_DIV_ZERO";
+    case ERR_SQRT_NEG: return "ERR_SQRT_NEG";
+    case ERR_OVERFLOW: return "ERR_OVERFLOW";
+    default: return "ERR_UNKNOWN";
   }
 }

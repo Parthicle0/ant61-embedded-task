@@ -3,3 +3,7 @@
 
 # Build output
 build/
+
+# Laptop test programs
+parser/test_parser
+link/test_link
